@@ -12,3 +12,13 @@ vector_*_kieti.txt
 vector_*_maziaukieti.txt
 list_*_kieti.txt
 list_*_maziaukieti.txt
+
+# CMake build katalogas
+/build/
+
+# Benchmark rezultatai
+benchmark_strategijos.csv
+benchmark_strategijos_ankstesni.csv
+
+# Tarpiniai benchmark rezultatai
+/benchmark_strategijos_*.csv

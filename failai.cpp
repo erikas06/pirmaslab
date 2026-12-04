@@ -6,27 +6,143 @@
 #include <chrono>
 #include <iomanip>
 #include <algorithm>
+#include <iterator>
 #include <type_traits>
-#include <limits>
 #include <stdexcept>
 #include <utility>
+#include <cstdint>
 
 using namespace std;
 using Laikrodis = chrono::steady_clock;
 
 namespace {
     const int KARTOJIMU_SK = 5;
+
+    // Testuojami trys duomenu kiekiai.
     const vector<int> STUDENTU_KIEKIAI = {
-        1000, 10000, 100000, 1000000, 10000000
+        1000,
+        10000,
+        100000,
+        1000000,
+        10000000
     };
 
     double galutinisVidurkis(const Studentas& s) {
         if (s.nd.empty()) return 0.0;
 
         double suma = 0.0;
-        for (int pazymys : s.nd) suma += pazymys;
 
-        return 0.4 * (suma / s.nd.size()) + 0.6 * s.egzaminas;
+        for (int pazymys : s.nd)
+            suma += pazymys;
+
+        return 0.4 * (suma / s.nd.size()) +
+               0.6 * s.egzaminas;
+    }
+
+    // Studentu identifikatoriaus hash apskaiciavimas.
+    uint64_t studentoHash(const Studentas& s) {
+        uint64_t hash = 14695981039346656037ULL;
+
+        auto pridetiSimbolius = [&hash](const string& tekstas) {
+            for (unsigned char simbolis : tekstas) {
+                hash ^= simbolis;
+                hash *= 1099511628211ULL;
+            }
+
+            hash ^= 31;
+            hash *= 1099511628211ULL;
+        };
+
+        pridetiSimbolius(s.vardas);
+        pridetiSimbolius(s.pavarde);
+
+        return hash;
+    }
+
+    struct EtaloniniaiRezultatai {
+        size_t silpnu = 0;
+        size_t stipriu = 0;
+        uint64_t hashuSuma = 0;
+        uint64_t hashuXor = 0;
+        uint64_t hashuKvadratuSuma = 0;
+    };
+
+    void pridetiHash(
+        EtaloniniaiRezultatai& rezultatai,
+        const Studentas& studentas) {
+
+        uint64_t hash = studentoHash(studentas);
+        rezultatai.hashuSuma += hash;
+        rezultatai.hashuXor ^= hash;
+        rezultatai.hashuKvadratuSuma += hash * hash;
+    }
+
+    // Sudaromas pradines duomenu aibes etalonas.
+    template <typename Konteineris>
+    EtaloniniaiRezultatai sudarytiEtalona(
+        const Konteineris& studentai) {
+
+        EtaloniniaiRezultatai etalonas;
+
+        for (const Studentas& s : studentai) {
+            if (s.nd.empty())
+                continue;
+
+            if (galutinisVidurkis(s) < 5.0)
+                ++etalonas.silpnu;
+            else
+                ++etalonas.stipriu;
+
+            pridetiHash(etalonas, s);
+        }
+
+        return etalonas;
+    }
+
+    // Patikrinama grupiu klasifikacija, dydziai ir hash kontrolines sumos.
+    template <typename Konteineris>
+    void patikrintiGrupes(
+        const Konteineris& silpni,
+        const Konteineris& stiprus,
+        const EtaloniniaiRezultatai& etalonas) {
+
+        if (silpni.size() != etalonas.silpnu) {
+            throw runtime_error(
+                "Neteisingas silpnu studentu skaicius.");
+        }
+
+        if (stiprus.size() != etalonas.stipriu) {
+            throw runtime_error(
+                "Neteisingas stipriu studentu skaicius.");
+        }
+
+        EtaloniniaiRezultatai gauti;
+
+        for (const Studentas& s : silpni) {
+            if (s.nd.empty() || galutinisVidurkis(s) >= 5.0) {
+                throw runtime_error(
+                    "Silpnu studentu grupeje aptiktas neteisingas studentas.");
+            }
+
+            pridetiHash(gauti, s);
+        }
+
+        for (const Studentas& s : stiprus) {
+            if (s.nd.empty() || galutinisVidurkis(s) < 5.0) {
+                throw runtime_error(
+                    "Stipriu studentu grupeje aptiktas neteisingas studentas.");
+            }
+
+            pridetiHash(gauti, s);
+        }
+
+        if (gauti.hashuSuma != etalonas.hashuSuma ||
+            gauti.hashuXor != etalonas.hashuXor ||
+            gauti.hashuKvadratuSuma != etalonas.hashuKvadratuSuma) {
+
+            throw runtime_error(
+                "Studentu duomenys nesutampa: kazkas prarasta arba dubliuota.");
+        }
     }
 
     template <typename Konteineris>
@@ -69,15 +185,17 @@ namespace {
         }
 
         failas.close();
+
         auto pabaiga = Laikrodis::now();
 
         double sekundes =
             chrono::duration<double>(pabaiga - pradzia).count();
 
         if (rodytiLaika) {
-            cout << "Studentai nuskaityti is failo. Nuskaitymas truko "
-                 << fixed << setprecision(6) << sekundes << " s."
-                 << endl;
+            cout << "Studentai nuskaityti is failo. "
+                 << "Nuskaitymas truko "
+                 << fixed << setprecision(6)
+                 << sekundes << " s." << endl;
         }
 
         return sekundes;
@@ -93,7 +211,8 @@ namespace {
         kieti.clear();
 
         for (const Studentas& studentas : studentai) {
-            if (studentas.nd.empty()) continue;
+            if (studentas.nd.empty())
+                continue;
 
             if (galutinisVidurkis(studentas) < 5.0)
                 maziaukieti.push_back(studentas);
@@ -115,12 +234,14 @@ namespace {
             if (pasirinkimas == 2)
                 return a.vardas < b.vardas;
 
-            return galutinisVidurkis(a) < galutinisVidurkis(b);
+            return galutinisVidurkis(a) <
+                   galutinisVidurkis(b);
         };
 
         if constexpr (is_same_v<Konteineris, vector<Studentas>>) {
             sort(studentai.begin(), studentai.end(), palyginti);
-        } else {
+        }
+        else {
             studentai.sort(palyginti);
         }
     }
@@ -150,7 +271,8 @@ namespace {
         for (const Studentas& s : studentai) {
             failas << left << setw(20) << s.vardas
                    << setw(20) << s.pavarde
-                   << setw(15) << galutinisVidurkis(s) << '\n';
+                   << setw(15) << galutinisVidurkis(s)
+                   << '\n';
         }
 
         failas.close();
@@ -163,31 +285,8 @@ namespace {
 
         auto pabaiga = Laikrodis::now();
 
-        return chrono::duration<double>(pabaiga - pradzia).count();
-    }
-
-    template <typename Konteineris>
-    void rasytiRezultatusBendrai(
-        const Konteineris& studentai,
-        const string& failoPavadinimas,
-        int pasirinkimas,
-        double& rusiavimoLaikas,
-        double& irasymoLaikas) {
-
-        Konteineris surikiuoti = studentai;
-
-        auto rusiavimoPradzia = Laikrodis::now();
-
-        rikiuoti(surikiuoti, pasirinkimas);
-
-        auto rusiavimoPabaiga = Laikrodis::now();
-
-        rusiavimoLaikas =
-            chrono::duration<double>(
-                rusiavimoPabaiga - rusiavimoPradzia).count();
-
-        irasymoLaikas =
-            irasytiSurikiuotus(surikiuoti, failoPavadinimas);
+        return chrono::duration<double>(
+            pabaiga - pradzia).count();
     }
 
     void generuotiFailaSuSekla(
@@ -213,7 +312,8 @@ namespace {
         failas << "Egz.\n";
 
         for (int i = 1; i <= studentuKiekis; ++i) {
-            failas << "Vardas" << i << " Pavarde" << i << " ";
+            failas << "Vardas" << i
+                   << " Pavarde" << i << " ";
 
             for (int j = 0; j < 15; ++j)
                 failas << dist(gen) << " ";
@@ -221,9 +321,10 @@ namespace {
             failas << dist(gen) << '\n';
         }
 
-        if (!failas)
+        if (!failas) {
             throw runtime_error(
                 "Klaida rasant faila: " + failoPavadinimas);
+        }
     }
 
     struct MatavimoRezultatai {
@@ -236,24 +337,45 @@ namespace {
     template <typename Konteineris>
     MatavimoRezultatai atliktiVienaBandyma(
         const string& duomenuFailas,
-        const string& prefiksas) {
+        const string& prefiksas,
+        int strategija) {
 
         MatavimoRezultatai rez;
+
         Konteineris visiStudentai;
 
         rez.nuskaitymas = skaitytiIsFailoBendrai(
             visiStudentai, duomenuFailas, false);
 
-        if (rez.nuskaitymas < 0.0)
+        if (rez.nuskaitymas < 0.0) {
             throw runtime_error(
                 "Nepavyko nuskaityti " + duomenuFailas);
+        }
 
-        Konteineris maziaukieti, kieti;
+        // Etalonas sudaromas pries matuojant grupavimo laika.
+        EtaloniniaiRezultatai etalonas =
+            sudarytiEtalona(visiStudentai);
+
+        Konteineris maziaukieti;
+        Konteineris kieti;
 
         auto grupavimoPradzia = Laikrodis::now();
 
-        padalintiStudentusBendrai(
-            visiStudentai, maziaukieti, kieti);
+        if (strategija == 1) {
+            padalintiStudentusStrategija1(
+                visiStudentai, maziaukieti, kieti);
+        }
+        else if (strategija == 2) {
+            padalintiStudentusStrategija2(
+                visiStudentai, maziaukieti);
+        }
+        else if (strategija == 3) {
+            padalintiStudentusStrategija3(
+                visiStudentai, maziaukieti, kieti);
+        }
+        else {
+            throw runtime_error("Nezinoma grupavimo strategija.");
+        }
 
         auto grupavimoPabaiga = Laikrodis::now();
 
@@ -261,11 +383,18 @@ namespace {
             chrono::duration<double>(
                 grupavimoPabaiga - grupavimoPradzia).count();
 
-        // Rusiavimas matuojamas atskirai nuo failu irasymo.
+        // 2 strategijoje stiprieji lieka pradiniame konteineryje.
+        Konteineris& stiprieji =
+            (strategija == 2) ? visiStudentai : kieti;
+
+        // Teisingumo patikrinimas neitraukiamas i grupavimo laika.
+        patikrintiGrupes(
+            maziaukieti, stiprieji, etalonas);
+
         auto rusiavimoPradzia = Laikrodis::now();
 
         rikiuoti(maziaukieti, 3);
-        rikiuoti(kieti, 3);
+        rikiuoti(stiprieji, 3);
 
         auto rusiavimoPabaiga = Laikrodis::now();
 
@@ -273,17 +402,23 @@ namespace {
             chrono::duration<double>(
                 rusiavimoPabaiga - rusiavimoPradzia).count();
 
+        string strategijosPavadinimas =
+            "strategija" + to_string(strategija);
+
         double irasymas1 = irasytiSurikiuotus(
             maziaukieti,
-            prefiksas + "_maziaukieti.txt");
+            prefiksas + "_" + strategijosPavadinimas +
+            "_maziaukieti.txt");
 
         double irasymas2 = irasytiSurikiuotus(
-            kieti,
-            prefiksas + "_kieti.txt");
+            stiprieji,
+            prefiksas + "_" + strategijosPavadinimas +
+            "_kieti.txt");
 
-        if (irasymas1 < 0.0 || irasymas2 < 0.0)
+        if (irasymas1 < 0.0 || irasymas2 < 0.0) {
             throw runtime_error(
                 "Nepavyko irasyti rezultatu failu.");
+        }
 
         rez.irasymas = irasymas1 + irasymas2;
 
@@ -293,11 +428,13 @@ namespace {
     void irasytiCsvEilute(
         ofstream& csv,
         const string& konteineris,
+        int strategija,
         int kiekis,
         int kartojimas,
         const MatavimoRezultatai& r) {
 
         csv << konteineris << ','
+            << strategija << ','
             << kiekis << ','
             << kartojimas << ','
             << fixed << setprecision(6)
@@ -306,8 +443,39 @@ namespace {
             << r.rusiavimas << ','
             << r.irasymas << '\n';
     }
+
+    void pridetiRezultatus(
+        MatavimoRezultatai& suma,
+        const MatavimoRezultatai& r) {
+
+        suma.nuskaitymas += r.nuskaitymas;
+        suma.grupavimas += r.grupavimas;
+        suma.rusiavimas += r.rusiavimas;
+        suma.irasymas += r.irasymas;
+    }
+
+    MatavimoRezultatai apskaiciuotiVidurki(
+        const MatavimoRezultatai& suma) {
+
+        MatavimoRezultatai vidurkis;
+
+        vidurkis.nuskaitymas =
+            suma.nuskaitymas / KARTOJIMU_SK;
+
+        vidurkis.grupavimas =
+            suma.grupavimas / KARTOJIMU_SK;
+
+        vidurkis.rusiavimas =
+            suma.rusiavimas / KARTOJIMU_SK;
+
+        vidurkis.irasymas =
+            suma.irasymas / KARTOJIMU_SK;
+
+        return vidurkis;
+    }
 }
 
+// Failo nuskaitymas
 double skaitytiIsFailo(
     vector<Studentas>& studentai,
     string failoPavadinimas) {
@@ -324,6 +492,7 @@ double skaitytiIsFailo(
         studentai, failoPavadinimas, true);
 }
 
+// Failo generavimas
 void generuotiFaila(
     string failoPavadinimas,
     int studentuKiekis) {
@@ -345,6 +514,7 @@ void generuotiFaila(
          << " s." << endl;
 }
 
+// Bendras studentu skaidymas
 void padalintiStudentus(
     const vector<Studentas>& studentai,
     vector<Studentas>& maziaukieti,
@@ -363,7 +533,7 @@ void padalintiStudentus(
         studentai, maziaukieti, kieti);
 }
 
-// 1 strategija: vector konteinerio skaidymas.
+// 1 strategija: kopijavimas
 void padalintiStudentusStrategija1(
     const vector<Studentas>& studentai,
     vector<Studentas>& maziaukieti,
@@ -373,7 +543,6 @@ void padalintiStudentusStrategija1(
         studentai, maziaukieti, kieti);
 }
 
-// 1 strategija: list konteinerio skaidymas.
 void padalintiStudentusStrategija1(
     const list<Studentas>& studentai,
     list<Studentas>& maziaukieti,
@@ -383,6 +552,120 @@ void padalintiStudentusStrategija1(
         studentai, maziaukieti, kieti);
 }
 
+// 2 strategija: silpnu studentu perkėlimas
+void padalintiStudentusStrategija2(
+    vector<Studentas>& studentai,
+    vector<Studentas>& maziaukieti) {
+
+    maziaukieti.clear();
+
+    auto naujaPabaiga = studentai.begin();
+
+    for (auto it = studentai.begin();
+         it != studentai.end(); ++it) {
+
+        if (it->nd.empty())
+            continue;
+
+        if (galutinisVidurkis(*it) < 5.0) {
+            maziaukieti.push_back(move(*it));
+        }
+        else {
+            if (naujaPabaiga != it)
+                *naujaPabaiga = move(*it);
+
+            ++naujaPabaiga;
+        }
+    }
+
+    studentai.erase(naujaPabaiga, studentai.end());
+}
+
+void padalintiStudentusStrategija2(
+    list<Studentas>& studentai,
+    list<Studentas>& maziaukieti) {
+
+    maziaukieti.clear();
+
+    for (auto it = studentai.begin();
+         it != studentai.end();) {
+
+        if (it->nd.empty()) {
+            it = studentai.erase(it);
+        }
+        else if (galutinisVidurkis(*it) < 5.0) {
+            maziaukieti.push_back(move(*it));
+            it = studentai.erase(it);
+        }
+        else {
+            ++it;
+        }
+    }
+}
+
+// 3 strategija: vector partition ir perkėlimas
+void padalintiStudentusStrategija3(
+    vector<Studentas>& studentai,
+    vector<Studentas>& maziaukieti,
+    vector<Studentas>& kieti) {
+
+    maziaukieti.clear();
+    kieti.clear();
+
+    auto riba = partition(
+        studentai.begin(),
+        studentai.end(),
+        [](const Studentas& studentas) {
+            return !studentas.nd.empty() &&
+                   galutinisVidurkis(studentas) < 5.0;
+        });
+
+    maziaukieti.insert(
+        maziaukieti.end(),
+        make_move_iterator(studentai.begin()),
+        make_move_iterator(riba));
+
+    for (auto it = riba; it != studentai.end(); ++it) {
+        if (!it->nd.empty())
+            kieti.push_back(move(*it));
+    }
+
+    studentai.clear();
+}
+
+// 3 strategija: list splice
+void padalintiStudentusStrategija3(
+    list<Studentas>& studentai,
+    list<Studentas>& maziaukieti,
+    list<Studentas>& kieti) {
+
+    maziaukieti.clear();
+    kieti.clear();
+
+    for (auto it = studentai.begin();
+         it != studentai.end();) {
+
+        auto dabartinis = it++;
+
+        if (dabartinis->nd.empty()) {
+            studentai.erase(dabartinis);
+        }
+        else if (galutinisVidurkis(*dabartinis) < 5.0) {
+            maziaukieti.splice(
+                maziaukieti.end(),
+                studentai,
+                dabartinis);
+        }
+        else {
+            kieti.splice(
+                kieti.end(),
+                studentai,
+                dabartinis);
+        }
+    }
+}
+
+// Rezultatu irasymas
 void rasytiRezultatus(
     const vector<Studentas>& studentai,
     string failoPavadinimas,
@@ -390,12 +673,17 @@ void rasytiRezultatus(
     double& rusiavimoLaikas,
     double& irasymoLaikas) {
 
-    rasytiRezultatusBendrai(
-        studentai,
-        failoPavadinimas,
-        pasirinkimas,
-        rusiavimoLaikas,
-        irasymoLaikas);
+    vector<Studentas> surikiuoti = studentai;
+
+    auto pradzia = Laikrodis::now();
+    rikiuoti(surikiuoti, pasirinkimas);
+    auto pabaiga = Laikrodis::now();
+
+    rusiavimoLaikas =
+        chrono::duration<double>(pabaiga - pradzia).count();
+
+    irasymoLaikas =
+        irasytiSurikiuotus(surikiuoti, failoPavadinimas);
 }
 
 void rasytiRezultatus(
@@ -405,31 +693,36 @@ void rasytiRezultatus(
     double& rusiavimoLaikas,
     double& irasymoLaikas) {
 
-    rasytiRezultatusBendrai(
-        studentai,
-        failoPavadinimas,
-        pasirinkimas,
-        rusiavimoLaikas,
-        irasymoLaikas);
+    list<Studentas> surikiuoti = studentai;
+
+    auto pradzia = Laikrodis::now();
+    rikiuoti(surikiuoti, pasirinkimas);
+    auto pabaiga = Laikrodis::now();
+
+    rusiavimoLaikas =
+        chrono::duration<double>(pabaiga - pradzia).count();
+
+    irasymoLaikas =
+        irasytiSurikiuotus(surikiuoti, failoPavadinimas);
 }
 
+// Visu strategiju nasumo testavimas
 void vykdytiNasumoTesta() {
 
-    cout << "\nAutomatinis vector ir list palyginimas.\n"
-         << "Kartojimu skaicius kiekvienam dydziui: "
-         << KARTOJIMU_SK << "\n"
-         << "Bus generuojami penki duomenu failai.\n"
-         << "10 000 000 studentu bandymas gali pareikalauti "
-         << "daug RAM ir disko vietos.\n\n";
+    cout << "\nTriju grupavimo strategiju palyginimas.\n"
+         << "Konteineriai: vector ir list.\n"
+         << "Kartojimu skaicius: " << KARTOJIMU_SK << "\n"
+         << "Studentu kiekiai: 100000, 1000000 ir 10000000.\n"
+         << "Kiekvieno bandymo metu tikrinamas rezultatu teisingumas.\n\n";
 
-    ofstream csv("benchmark_rezultatai.csv");
+    ofstream csv("benchmark_strategijos_mazieji.csv");
 
     if (!csv.is_open()) {
-        cerr << "Nepavyko sukurti benchmark_rezultatai.csv\n";
+        cerr << "Nepavyko sukurti benchmark_strategijos.csv\n";
         return;
     }
 
-    csv << "konteineris,studentu_kiekis,kartojimas,"
+    csv << "konteineris,strategija,studentu_kiekis,kartojimas,"
            "nuskaitymas_s,grupavimas_s,rusiavimas_s,irasymas_s\n";
 
     try {
@@ -438,12 +731,11 @@ void vykdytiNasumoTesta() {
             string duomenuFailas =
                 "studentai" + to_string(kiekis) + ".txt";
 
-            cout << "Generuojamas "
+            cout << "\nGeneruojamas "
                  << duomenuFailas << "...\n";
 
             auto generavimoPradzia = Laikrodis::now();
 
-            // Ta pati sugeneruota byla naudojama abiem konteineriams.
             generuotiFailaSuSekla(
                 duomenuFailas,
                 kiekis,
@@ -451,138 +743,125 @@ void vykdytiNasumoTesta() {
 
             auto generavimoPabaiga = Laikrodis::now();
 
-            double generavimoLaikas =
-                chrono::duration<double>(
-                    generavimoPabaiga - generavimoPradzia).count();
-
             cout << "Generavimas: "
                  << fixed << setprecision(3)
-                 << generavimoLaikas << " s\n";
+                 << chrono::duration<double>(
+                        generavimoPabaiga -
+                        generavimoPradzia).count()
+                 << " s\n";
 
-            MatavimoRezultatai vectorSuma, listSuma;
+            for (int strategija = 1;
+                 strategija <= 3;
+                 ++strategija) {
 
-            for (int kartojimas = 1;
-                 kartojimas <= KARTOJIMU_SK;
-                 ++kartojimas) {
+                MatavimoRezultatai vectorSuma;
+                MatavimoRezultatai listSuma;
 
-                cout << "Dydis " << kiekis
-                     << ", kartojimas "
-                     << kartojimas << "/"
-                     << KARTOJIMU_SK << "\n";
+                cout << "\nStrategija "
+                     << strategija << "\n";
 
-                // Kaitaliojama eiles tvarka, kad vienas konteineris
-                // nebutu visada pirmas kiekviename kartojime.
+                for (int kartojimas = 1;
+                     kartojimas <= KARTOJIMU_SK;
+                     ++kartojimas) {
 
-                if (kartojimas % 2 == 1) {
+                    cout << "Dydis " << kiekis
+                         << ", kartojimas "
+                         << kartojimas << "/"
+                         << KARTOJIMU_SK << "\n";
 
-                    MatavimoRezultatai v =
-                        atliktiVienaBandyma<vector<Studentas>>(
-                            duomenuFailas,
-                            "vector_" + to_string(kiekis));
+                    if (kartojimas % 2 == 1) {
 
-                    irasytiCsvEilute(
-                        csv, "vector", kiekis, kartojimas, v);
+                        MatavimoRezultatai v =
+                            atliktiVienaBandyma<vector<Studentas>>(
+                                duomenuFailas,
+                                "vector_" + to_string(kiekis),
+                                strategija);
 
-                    vectorSuma.nuskaitymas += v.nuskaitymas;
-                    vectorSuma.grupavimas += v.grupavimas;
-                    vectorSuma.rusiavimas += v.rusiavimas;
-                    vectorSuma.irasymas += v.irasymas;
+                        irasytiCsvEilute(
+                            csv, "vector", strategija,
+                            kiekis, kartojimas, v);
 
-                    csv.flush();
+                        pridetiRezultatus(vectorSuma, v);
+                        csv.flush();
 
-                    MatavimoRezultatai l =
-                        atliktiVienaBandyma<list<Studentas>>(
-                            duomenuFailas,
-                            "list_" + to_string(kiekis));
+                        MatavimoRezultatai l =
+                            atliktiVienaBandyma<list<Studentas>>(
+                                duomenuFailas,
+                                "list_" + to_string(kiekis),
+                                strategija);
 
-                    irasytiCsvEilute(
-                        csv, "list", kiekis, kartojimas, l);
+                        irasytiCsvEilute(
+                            csv, "list", strategija,
+                            kiekis, kartojimas, l);
 
-                    listSuma.nuskaitymas += l.nuskaitymas;
-                    listSuma.grupavimas += l.grupavimas;
-                    listSuma.rusiavimas += l.rusiavimas;
-                    listSuma.irasymas += l.irasymas;
+                        pridetiRezultatus(listSuma, l);
+                        csv.flush();
+                    }
+                    else {
 
-                    csv.flush();
+                        MatavimoRezultatai l =
+                            atliktiVienaBandyma<list<Studentas>>(
+                                duomenuFailas,
+                                "list_" + to_string(kiekis),
+                                strategija);
 
-                } else {
+                        irasytiCsvEilute(
+                            csv, "list", strategija,
+                            kiekis, kartojimas, l);
 
-                    MatavimoRezultatai l =
-                        atliktiVienaBandyma<list<Studentas>>(
-                            duomenuFailas,
-                            "list_" + to_string(kiekis));
+                        pridetiRezultatus(listSuma, l);
+                        csv.flush();
 
-                    irasytiCsvEilute(
-                        csv, "list", kiekis, kartojimas, l);
+                        MatavimoRezultatai v =
+                            atliktiVienaBandyma<vector<Studentas>>(
+                                duomenuFailas,
+                                "vector_" + to_string(kiekis),
+                                strategija);
 
-                    listSuma.nuskaitymas += l.nuskaitymas;
-                    listSuma.grupavimas += l.grupavimas;
-                    listSuma.rusiavimas += l.rusiavimas;
-                    listSuma.irasymas += l.irasymas;
+                        irasytiCsvEilute(
+                            csv, "vector", strategija,
+                            kiekis, kartojimas, v);
 
-                    csv.flush();
-
-                    MatavimoRezultatai v =
-                        atliktiVienaBandyma<vector<Studentas>>(
-                            duomenuFailas,
-                            "vector_" + to_string(kiekis));
-
-                    irasytiCsvEilute(
-                        csv, "vector", kiekis, kartojimas, v);
-
-                    vectorSuma.nuskaitymas += v.nuskaitymas;
-                    vectorSuma.grupavimas += v.grupavimas;
-                    vectorSuma.rusiavimas += v.rusiavimas;
-                    vectorSuma.irasymas += v.irasymas;
-
-                    csv.flush();
+                        pridetiRezultatus(vectorSuma, v);
+                        csv.flush();
+                    }
                 }
+
+                MatavimoRezultatai vectorVidurkis =
+                    apskaiciuotiVidurki(vectorSuma);
+
+                MatavimoRezultatai listVidurkis =
+                    apskaiciuotiVidurki(listSuma);
+
+                irasytiCsvEilute(
+                    csv, "vector_vidurkis", strategija,
+                    kiekis, 0, vectorVidurkis);
+
+                irasytiCsvEilute(
+                    csv, "list_vidurkis", strategija,
+                    kiekis, 0, listVidurkis);
+
+                csv.flush();
+
+                cout << "Strategija " << strategija
+                     << ": visi teisingumo patikrinimai sekmingi.\n";
             }
-
-            MatavimoRezultatai vectorVidurkis, listVidurkis;
-
-            vectorVidurkis.nuskaitymas =
-                vectorSuma.nuskaitymas / KARTOJIMU_SK;
-            vectorVidurkis.grupavimas =
-                vectorSuma.grupavimas / KARTOJIMU_SK;
-            vectorVidurkis.rusiavimas =
-                vectorSuma.rusiavimas / KARTOJIMU_SK;
-            vectorVidurkis.irasymas =
-                vectorSuma.irasymas / KARTOJIMU_SK;
-
-            listVidurkis.nuskaitymas =
-                listSuma.nuskaitymas / KARTOJIMU_SK;
-            listVidurkis.grupavimas =
-                listSuma.grupavimas / KARTOJIMU_SK;
-            listVidurkis.rusiavimas =
-                listSuma.rusiavimas / KARTOJIMU_SK;
-            listVidurkis.irasymas =
-                listSuma.irasymas / KARTOJIMU_SK;
-
-            irasytiCsvEilute(
-                csv, "vector_vidurkis", kiekis, 0, vectorVidurkis);
-
-            irasytiCsvEilute(
-                csv, "list_vidurkis", kiekis, 0, listVidurkis);
-
-            csv.flush();
-
-            cout << "Vidurkiai irasyti i CSV.\n";
         }
-
-    } catch (const exception& e) {
+    }
+    catch (const exception& e) {
 
         cerr << "\nTestavimas sustabdytas: "
              << e.what() << endl;
 
         cout << "Dalinius rezultatus galima rasti "
-             << "benchmark_rezultatai.csv faile.\n";
+             << "benchmark_strategijos.csv faile.\n";
 
         return;
     }
 
     csv.close();
 
-    cout << "\nTestavimas baigtas. "
-         << "Rezultatai: benchmark_rezultatai.csv\n";
+    cout << "\nVisu strategiju testavimas baigtas.\n"
+         << "Visi teisingumo patikrinimai sekmingi.\n"
+         << "Rezultatai: benchmark_strategijos.csv\n";
 }

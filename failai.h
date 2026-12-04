@@ -30,6 +30,28 @@ void padalintiStudentusStrategija1(
     std::list<Studentas>& maziaukieti,
     std::list<Studentas>& kieti);
 
+// 2 strategija: silpni studentai perkeliami i atskira konteineri,
+// o stipresni studentai lieka pradiniame konteineryje.
+void padalintiStudentusStrategija2(
+    std::vector<Studentas>& studentai,
+    std::vector<Studentas>& maziaukieti);
+
+void padalintiStudentusStrategija2(
+    std::list<Studentas>& studentai,
+    std::list<Studentas>& maziaukieti);
+
+// 3 strategija: studentai suskirstomi naudojant partition ir perkeliami
+// i du atskirus konteinerius; pradinis konteineris isvalomas.
+void padalintiStudentusStrategija3(
+    std::vector<Studentas>& studentai,
+    std::vector<Studentas>& maziaukieti,
+    std::vector<Studentas>& kieti);
+
+void padalintiStudentusStrategija3(
+    std::list<Studentas>& studentai,
+    std::list<Studentas>& maziaukieti,
+    std::list<Studentas>& kieti);
+
 void rasytiRezultatus(const std::vector<Studentas>& studentai,
                       std::string failoPavadinimas,
                       int rusiavimoPasirinkimas,

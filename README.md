@@ -1,10 +1,10 @@
-# Studentų rezultatų apdorojimo programa – v0.3
+# Studentų rezultatų apdorojimo programa – v1.0
 
 ## Projekto aprašymas
 
 Programa skirta studentų namų darbų ir egzamino rezultatams įvesti, saugoti, apskaičiuoti galutinį įvertinimą bei suskirstyti studentus į dvi grupes.
 
-Šioje versijoje papildomai įgyvendintas `std::vector` ir `std::list` konteinerių našumo palyginimas. Programa leidžia išmatuoti pagrindinių operacijų vykdymo laiką, naudojant skirtingo dydžio duomenų rinkinius.
+Šioje versijoje įgyvendintos ir palygintos trys studentų skirstymo strategijos, naudojant `std::vector` ir `std::list` konteinerius. Atlikti našumo testai su penkiais skirtingais studentų duomenų kiekiais.
 
 ## Pagrindinės funkcijos
 
@@ -15,7 +15,8 @@ Programa skirta studentų namų darbų ir egzamino rezultatams įvesti, saugoti,
 - Studentų suskirstymas į dvi grupes pagal galutinį įvertinimą.
 - Rezultatų rūšiavimas ir įrašymas į failus.
 - Galimybė pasirinkti `std::vector` arba `std::list`.
-- Automatinis abiejų konteinerių našumo palyginimas.
+- Trijų skirtingų studentų skirstymo strategijų realizacijos.
+- Automatinis abiejų konteinerių ir visų trijų strategijų našumo palyginimas.
 
 ## Naudojamos technologijos
 
@@ -24,6 +25,7 @@ Programa skirta studentų namų darbų ir egzamino rezultatams įvesti, saugoti,
 - `std::vector`
 - `std::list`
 - `std::chrono` vykdymo laikui matuoti
+- CMake projekto kompiliavimui
 
 ## Kompiuterio techninės charakteristikos
 
@@ -41,6 +43,31 @@ Našumo testai atlikti naudojant šią techninę įrangą:
 | Disko talpa | 256 GB |
 | Disko tipas | SSD |
 
+## Studentų skirstymo strategijos
+
+Programoje realizuotos trys studentų skirstymo į dvi grupes strategijos.
+
+### 1 strategija – kopijavimas į du naujus konteinerius
+
+Studentai pereinami ir pagal galutinį įvertinimą nukopijuojami į du naujus konteinerius: silpnesnių ir stipresnių studentų grupes.
+
+Pradinis konteineris išsaugomas, todėl studentų duomenys lieka ir pradiniame, ir naujuose konteineriuose.
+
+### 2 strategija – silpnesnių studentų perkėlimas
+
+Silpnesni studentai perkeliami į atskirą konteinerį, o stipresni studentai lieka pradiniame konteineryje.
+
+Ši strategija leidžia išvengti stipresnių studentų kopijavimo į papildomą konteinerį.
+
+### 3 strategija – optimizuotas skirstymas
+
+Šioje strategijoje naudojami efektyvesni konteinerių metodai:
+
+- `std::vector` atveju naudojamas `std::partition` ir elementų perkėlimas.
+- `std::list` atveju naudojamas `splice()` metodas, leidžiantis perkelti elementus nekurti jų kopijų.
+
+Po skirstymo pradinis konteineris išvalomas, o studentai išsaugomi atskiruose grupių konteineriuose.
+
 ## Našumo testavimo metodika
 
 Buvo palyginti du konteineriai:
@@ -48,7 +75,7 @@ Buvo palyginti du konteineriai:
 - `std::vector<Studentas>`
 - `std::list<Studentas>`
 
-Abiem konteineriams naudoti tie patys sugeneruoti duomenų failai, todėl palyginimas atliktas naudojant vienodus studentų duomenis.
+Kiekvienam konteineriui išbandytos visos trys studentų skirstymo strategijos.
 
 Testavimui naudoti penki skirtingi duomenų kiekiai:
 
@@ -62,6 +89,8 @@ Testavimui naudoti penki skirtingi duomenų kiekiai:
 
 Kiekvienas testas pakartotas 5 kartus. Galutiniams rezultatams apskaičiuoti naudotas penkių pakartojimų aritmetinis vidurkis.
 
+Abiem konteineriams naudoti tie patys sugeneruoti duomenų failai, todėl palyginimas atliktas naudojant vienodus studentų duomenis.
+
 Buvo matuojamas šių operacijų vykdymo laikas:
 
 1. Duomenų nuskaitymas iš failo.
@@ -72,10 +101,11 @@ Buvo matuojamas šių operacijų vykdymo laikas:
 Duomenų failų generavimo laikas matuotas atskirai ir neįtrauktas į konteinerių operacijų palyginimą.
 
 Rūšiavimui naudojami skirtingi metodai:
+
 - `std::vector` atveju – `std::sort()`.
 - `std::list` atveju – konteinerio metodas `.sort()`.
 
-Visi laiko rezultatai pateikiami sekundėmis.
+Visi laiko rezultatai pateikiami sekundėmis. Lentelėse naudojami penkių pakartojimų vidurkiai.
 
 ## Duomenų failų generavimo laikas
 
@@ -87,163 +117,35 @@ Visi laiko rezultatai pateikiami sekundėmis.
 | 1 000 000 | 2,347 |
 | 10 000 000 | 24,469 |
 
-Didėjant studentų skaičiui, proporcingai didėja ir duomenų failo generavimo trukmė.
+Didėjant studentų skaičiui, didėja ir duomenų failo generavimo trukmė.
 
 ## Našumo testavimo rezultatai
 
-Toliau pateiktose lentelėse nurodyti penkių pakartojimų vidurkiai.
-
-### 1 000 studentų
-
-| Operacija | vector (s) | list (s) |
-|---|---:|---:|
-| Nuskaitymas | 0,004381 | 0,004096 |
-| Grupavimas | 0,000366 | 0,000417 |
-| Rūšiavimas | 0,000585 | 0,000427 |
-| Įrašymas | 0,003980 | 0,005476 |
-
-### 10 000 studentų
-
-| Operacija | vector (s) | list (s) |
-|---|---:|---:|
-| Nuskaitymas | 0,043498 | 0,042607 |
-| Grupavimas | 0,003488 | 0,003723 |
-| Rūšiavimas | 0,008206 | 0,006337 |
-| Įrašymas | 0,026965 | 0,022585 |
-
-### 100 000 studentų
-
-| Operacija | vector (s) | list (s) |
-|---|---:|---:|
-| Nuskaitymas | 0,377953 | 0,379550 |
-| Grupavimas | 0,025736 | 0,034557 |
-| Rūšiavimas | 0,102723 | 0,099203 |
-| Įrašymas | 0,194281 | 0,231456 |
-
-### 1 000 000 studentų
-
-| Operacija | vector (s) | list (s) |
-|---|---:|---:|
-| Nuskaitymas | 3,702910 | 3,785010 |
-| Grupavimas | 0,283431 | 0,357961 |
-| Rūšiavimas | 1,554470 | 1,529919 |
-| Įrašymas | 2,109952 | 2,185366 |
-
-### 10 000 000 studentų
-
-| Operacija | vector (s) | list (s) |
-|---|---:|---:|
-| Nuskaitymas | 38,453718 | 37,987820 |
-| Grupavimas | 4,617658 | 5,631821 |
-| Rūšiavimas | 22,759193 | 21,124101 |
-| Įrašymas | 20,851648 | 22,493875 |
-
-## Rezultatų analizė
+Toliau pateiktose lentelėse nurodyti penkių pakartojimų vidurkiai. Kiekvienoje lentelėje pateikiami abiejų konteinerių ir visų trijų strategijų rezultatai.
 
 ### Duomenų nuskaitymas
 
-Abiejų konteinerių duomenų nuskaitymo rezultatai yra labai panašūs. Mažesniuose duomenų rinkiniuose skirtumai yra nedideli. Testuojant 10 milijonų studentų, `list` nuskaitymas buvo šiek tiek greitesnis.
-
-Galima teigti, kad pagal atliktus matavimus nė vienas konteineris neturi ryškaus ir pastovaus pranašumo šioje operacijoje.
-
-### Studentų grupavimas
-
-Grupavimo operacijoje `vector` visuose penkiuose duomenų rinkiniuose buvo greitesnis už `list`.
-
-Didžiausiame teste `vector` grupavimą atliko per 4,618 s, o `list` – per 5,632 s.
-
-Tai rodo, kad šioje programoje `vector` yra efektyvesnis studentų grupavimo operacijoje.
-
-### Rūšiavimas
-
-Rūšiavimo operacijoje `list` visuose penkiuose testuose buvo greitesnis už `vector`.
-
-Didžiausiame duomenų rinkinyje `list` rūšiavimas užtruko 21,124 s, o `vector` – 22,759 s.
-
-Šį rezultatą galima sieti su tuo, kad `std::list` turi savo rūšiavimo metodą `.sort()`, o `std::vector` rūšiuojamas naudojant `std::sort()`.
-
-### Rezultatų įrašymas
-
-Rezultatų įrašymo metu nebuvo vieno pastoviai greitesnio konteinerio.
-
-Mažesniuose duomenų rinkiniuose skirtumai buvo nedideli, o didžiausiame teste `vector` rezultatus įrašė per 20,852 s, kai `list` tam prireikė 22,494 s.
-
-Todėl pagal šiuos matavimus negalima teigti, kad vienas konteineris visais atvejais yra efektyvesnis rezultatų įrašymui.
-
-## Našumo palyginimo diagramos
-
-Žemiau pateiktose diagramose vaizduojamas `std::vector` ir `std::list` vykdymo laiko palyginimas, atsižvelgiant į studentų skaičių. Pateikti penkių pakartojimų vidurkiai.
-
-### Duomenų nuskaitymas
-
-![Duomenų nuskaitymo palyginimas](docs/reading.png)
+| Studentų skaičius | vector S1 | vector S2 | vector S3 | list S1 | list S2 | list S3 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 000 | 0,003894 | 0,003267 | 0,004065 | 0,003983 | 0,003540 | 0,003831 |
+| 10 000 | 0,032478 | 0,033080 | 0,036071 | 0,030998 | 0,032531 | 0,030201 |
+| 100 000 | 0,331010 | 0,363364 | 0,309123 | 0,341658 | 0,364734 | 0,332148 |
+| 1 000 000 | 3,184919 | 3,162438 | 3,072726 | 3,248940 | 3,164322 | 3,165545 |
+| 10 000 000 | 32,443308 | 38,670307 | 36,805732 | 33,677227 | 36,345650 | 36,634729 |
 
 ### Studentų grupavimas
 
-![Studentų grupavimo palyginimas](docs/grouping.png)
+| Studentų skaičius | vector S1 | vector S2 | vector S3 | list S1 | list S2 | list S3 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 000 | 0,000262 | 0,000073 | 0,000202 | 0,000237 | 0,000060 | 0,000027 |
+| 10 000 | 0,002319 | 0,001427 | 0,001317 | 0,002681 | 0,000631 | 0,000266 |
+| 100 000 | 0,024310 | 0,013113 | 0,013293 | 0,036388 | 0,011324 | 0,006533 |
+| 1 000 000 | 0,272548 | 0,122478 | 0,160821 | 0,326880 | 0,099512 | 0,065914 |
+| 10 000 000 | 3,956357 | 1,342856 | 2,101717 | 4,919109 | 1,175207 | 0,662061 |
 
 ### Studentų rūšiavimas
 
-![Studentų rūšiavimo palyginimas](docs/sorting.png)
-
-### Rezultatų įrašymas
-
-![Rezultatų įrašymo palyginimas](docs/writing.png)
-
-## Bendros išvados
-
-Atlikus `std::vector` ir `std::list` našumo palyginimą, galima išskirti šias išvadas:
-
-1. Duomenų nuskaitymo metu abiejų konteinerių rezultatai buvo labai panašūs.
-2. Studentų grupavimas visais testuotais dydžiais buvo greitesnis naudojant `std::vector`.
-3. Rūšiavimas visais testuotais dydžiais buvo greitesnis naudojant `std::list`.
-4. Rezultatų įrašymo metu pranašumas priklausė nuo duomenų rinkinio dydžio.
-5. Nėra vieno konteinerio, kuris būtų geriausias visoms atliekamoms operacijoms.
-
-Taigi konteinerio pasirinkimas priklauso nuo konkrečios atliekamos operacijos. `std::vector` šioje programoje pasirodė efektyvesnis grupuojant studentus, o `std::list` – rūšiuojant.
-
-## Pastabos apie matavimų tikslumą
-
-Matavimai priklauso nuo kompiuterio techninės įrangos, operacinės sistemos apkrovos ir kitų tuo metu veikiančių procesų.
-
-Ypač dideliuose duomenų rinkiniuose pastebimi atskirų pakartojimų laiko svyravimai. Pavyzdžiui, 10 milijonų studentų grupavimo metu vieno `vector` pakartojimo laikas buvo gerokai didesnis už kitus. Todėl rezultatams vertinti naudojamas penkių pakartojimų vidurkis, tačiau jis nepašalina pavienių nuokrypių įtakos.
-
-Rezultatai apibūdina konkrečią programos realizaciją ir bandymams naudotą kompiuterį, todėl nebūtinai atspindi visų galimų `vector` ir `list` panaudojimo atvejų našumą.
-
-## Projekto failai
-
-- `main.cpp` – pagrindinė programos dalis.
-- `studentas.cpp` ir `studentas.h` – studento duomenų struktūra ir jos funkcijos.
-- `failai.cpp` ir `failai.h` – duomenų nuskaitymas, generavimas, grupavimas, rūšiavimas, įrašymas ir našumo testavimas.
-- `benchmark_rezultatai.csv` – našumo testavimo rezultatai, įskaitant atskirus pakartojimus ir vidurkius.
-
-## Kompiliavimas
-
-Programai kompiliuoti naudojamas C++17 standartą palaikantis `g++` kompiliatorius.
-
-```bash
-g++ -std=c++17 -O2 -Wall -Wextra main.cpp studentas.cpp failai.cpp -o programa
-```
-
-Programos paleidimas:
-
-```bash
-./programa
-```
-
-Windows aplinkoje:
-
-## Kompiuterio techninės įrangos nuotraukos
-
-### Procesorius (CPU)
-![CPU](docs/cpu.png)
-
-### Operatyvioji atmintis (RAM)
-![RAM](docs/ram.png)
-
-### SSD diskas
-![SSD](docs/ssd.png)
-
-```powershell
-.\programa.exe
-```
+| Studentų skaičius | vector S1 | vector S2 | vector S3 | list S1 | list S2 | list S3 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 000 | 0,000493 | 0,000453 | 0,000542 | 0,000344 | 0,000313 | 0,000339 |
+| 10 000 | 0,005585 | 0,005652 | 0,007383 | 0,004653 |
