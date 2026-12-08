@@ -149,3 +149,46 @@ Toliau pateiktose lentelėse nurodyti penkių pakartojimų vidurkiai. Kiekvienoj
 |---:|---:|---:|---:|---:|---:|---:|
 | 1 000 | 0,000493 | 0,000453 | 0,000542 | 0,000344 | 0,000313 | 0,000339 |
 | 10 000 | 0,005585 | 0,005652 | 0,007383 | 0,004653 |
+
+## Programos įdiegimas ir kompiliavimas
+
+### Reikalavimai
+
+- C++17 palaikantis kompiliatorius (GCC, Clang arba MSVC).
+- CMake 3.16 arba naujesnė versija.
+
+### Kompiliavimas naudojant CMake
+
+1. Atsisiųskite arba klonuokite projekto repozitoriją.
+2. Atidarykite terminalą pagrindiniame projekto aplanke.
+3. Sukonfigūruokite projektą:
+
+```bash
+cmake -S . -B build
+```
+
+4. Sukompiliuokite programą:
+
+```bash
+cmake --build build --config Release
+```
+
+### Programos paleidimas
+
+**Windows (Visual Studio):**
+
+```powershell
+.\build\Release\programa.exe
+```
+
+**Windows (MinGW arba GCC):**
+
+```powershell
+.\build\programa.exe
+```
+
+**Linux / macOS:**
+
+```bash
+./build/programa
+```
